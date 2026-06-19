@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tabellen</title>
+<style>
+  :root{
+    --rot-bg:#ffe2e2; --rot-border:#e03131; --rot-head:#e03131;
+    --gelb-bg:#fff9db; --gelb-border:#f5b800; --gelb-head:#d9a600;
+    --grun-bg:#e6fcf0; --grun-border:#2f9e44; --grun-head:#2f9e44;
+    --bg:#f4f5f7; --card:#ffffff; --text:#2b2d33; --muted:#6b7280;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--text); padding:12px;
+  }
+  h1{font-size:20px; margin:4px 0 12px; text-align:center;}
+  .toolbar{
+    display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:16px;
+  }
+  .toolbar button, .toolbar input[type=file]::file-selector-button{
+    background:var(--card); border:1px solid #d1d5db; border-radius:8px;
+    padding:10px 14px; font-size:14px; cursor:pointer; touch-action:manipulation;
+  }
+  .toolbar button:active{transform:scale(0.97);}
+  .toolbar input[type=file]{font-size:13px;}
+  .css-label{
+    background:var(--card); border:1px solid #d1d5db; border-radius:8px;
+    padding:10px 14px; font-size:14px; cursor:pointer; display:flex; align-items:center; gap:6px;
+  }
+  .css-label input[type=file]{
+    max-width:0; opacity:0; position:absolute; pointer-events:none;
+  }
+  .css-label{position:relative;}
+  .css-label input[type=file]{
+    position:absolute; inset:0; opacity:0; cursor:pointer;
+  }
+
+  @media print{
+    .toolbar, .add-form, .error, .sort-buttons, .del, .handle{ display:none !important; }
+    body{ background:#fff; padding:0; }
+    .boards{ display:block; }
+    .board{ box-shadow:none; border-width:1px; margin-bottom:10px; page-break-inside:avoid; }
+    .entry{ box-shadow:none; cursor:default; }
+    .entry .name, .entry .date{ cursor:default; }
+  }
+  .add-form{
+    background:var(--card); border-radius:12px; padding:12px; margin-bottom:16px;
+    display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; box-shadow:0 1px 3px rgba(0,0,0,.08);
+  }
+  .add-form .field{display:flex; flex-direction:column; gap:4px; flex:1; min-width:110px;}
+  .add-form label{font-size:12px; color:var(--muted);}
+  .add-form input, .add-form select{
+    padding:9px 8px; border-radius:8px; border:1px solid #d1d5db; font-size:15px; width:100%;
+  }
+  .add-form button{
+    background:#2563eb; color:white; border:none; border-radius:8px; padding:10px 16px;
+    font-size:14px; cursor:pointer; height:40px;
+  }
+  .boards{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:12px;
+  }
+  @media (max-width: 800px){
+    .boards{grid-template-columns:1fr;}
+  }
+  .board{
+    border-radius:12px; padding:10px; min-height:120px; border:2px solid transparent;
+    box-shadow:0 1px 3px rgba(0,0,0,.08);
+  }
+  .board.rot{background:var(--rot-bg); border-color:var(--rot-border);}
+  .board.gelb{background:var(--gelb-bg); border-color:var(--gelb-border);}
+  .board.grun{background:var(--grun-bg); border-color:var(--grun-border);}
+  .board-head{
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;
+  }
+  .board-head h2{margin:0; font-size:15px;}
+  .board.rot h2{color:var(--rot-head);}
+  .board.gelb h2{color:var(--gelb-head);}
+  .board.grun h2{color:var(--grun-head);}
+  .count{
+    font-size:12px; background:rgba(0,0,0,.08); border-radius:999px; padding:2px 8px;
+  }
+  .sort-buttons{display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px;}
+  .sort-buttons button{
+    font-size:11px; padding:5px 8px; border-radius:6px; border:1px solid rgba(0,0,0,.15);
+    background:rgba(255,255,255,.6); cursor:pointer;
+  }
+  .drop-zone{min-height:60px; border-radius:8px;}
+  .drop-zone.dragover{
+    background:rgba(0,0,0,.06); outline:2px dashed rgba(0,0,0,.25);
+  }
+  .entry{
+    background:var(--card); border-radius:8px; padding:8px 10px; margin-bottom:6px;
+    display:flex; align-items:center; gap:8px; cursor:grab; box-shadow:0 1px 2px rgba(0,0,0,.06);
+    touch-action:none;
+  }
+  .entry.dragging{opacity:.4;}
+  .entry .handle{color:var(--muted); font-size:14px; flex:0 0 auto;}
+  .entry .nummer{
+    font-weight:700; flex:0 0 44px; text-align:center; font-size:14px;
+  }
+  .entry .info{flex:1; min-width:0;}
+  .entry .name{font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:text; padding:2px 4px; border-radius:4px;}
+  .entry .date{font-size:12px; color:var(--muted); cursor:text; padding:2px 4px; border-radius:4px; display:inline-block;}
+  .entry .name:hover, .entry .date:hover{background:rgba(37,99,235,.08);}
+  .entry .name input, .entry .date input{
+    font-size:14px; border:1px solid #2563eb; border-radius:4px; padding:2px 4px; width:100%; font-family:inherit;
+  }
+  .entry .date input{font-size:12px;}
+  .entry .del{
+    flex:0 0 auto; border:none; background:transparent; color:#999; font-size:16px; cursor:pointer;
+    padding:2px 4px;
+  }
+  .entry .del:hover{color:#e03131;}
+  .empty-msg{font-size:12px; color:var(--muted); text-align:center; padding:10px 0;}
+  .error{color:#e03131; font-size:13px; text-align:center; margin:-6px 0 10px;}
+</style>
+</head>
+<body>
+
+<h1></h1>
+
+<div class="toolbar">
+  <button id="btnSave">💾 JSON </button>
+  <input type="file" id="fileLoad" accept="application/json">
+  <button id="btnPdf">🖨️ PDF </button>
+  <button id="btnCsvSave">💾 CSV </button>
+  <label class="css-label">📥 CSV laden
+    <input type="file" id="csvLoad" accept=".csv,text/csv">
+  </label>
+</div>
+
+<div class="add-form">
+  <div class="field">
+    <label></label>
+    <input type="number" id="inNummer" placeholder="№ z.B. 1">
+  </div>
+  <div class="field">
+    <label></label>
+    <input type="date" id="inDatum">
+  </div>
+  <div class="field" style="flex:2;">
+    <label></label>
+    <input type="text" id="inName" placeholder="Name">
+  </div>
+  <div class="field">
+    <label></label>
+    <select id="inFarbe">
+      <option value="rot">🔴 Rot</option>
+      <option value="gelb">🟡 Gelb</option>
+      <option value="grun">🟢 Grün</option>
+    </select>
+  </div>
+  <button id="btnAdd">+ </button>
+</div>
+<div class="error" id="errorMsg"></div>
+
+<div class="boards">
+  <div class="board rot" data-farbe="rot">
+    <div class="board-head"><h2>🔴 Rot</h2><span class="count" id="count-rot">0</span></div>
+    <div class="sort-buttons">
+      <button data-farbe="rot" data-sort="name">Name A-Z</button>
+      <button data-farbe="rot" data-sort="date">Datum</button>
+      <button data-farbe="rot" data-sort="month">Monat/Jahr</button>
+      <button data-farbe="rot" data-sort="nummer">Nummer</button>
+    </div>
+    <div class="drop-zone" id="zone-rot"></div>
+  </div>
+
+  <div class="board gelb" data-farbe="gelb">
+    <div class="board-head"><h2>🟡 Gelb</h2><span class="count" id="count-gelb">0</span></div>
+    <div class="sort-buttons">
+      <button data-farbe="gelb" data-sort="name">Name A-Z</button>
+      <button data-farbe="gelb" data-sort="date">Datum</button>
+      <button data-farbe="gelb" data-sort="month">Monat/Jahr</button>
+      <button data-farbe="gelb" data-sort="nummer">Nummer</button>
+    </div>
+    <div class="drop-zone" id="zone-gelb"></div>
+  </div>
+
+  <div class="board grun" data-farbe="grun">
+    <div class="board-head"><h2>🟢 Grün</h2><span class="count" id="count-grun">0</span></div>
+    <div class="sort-buttons">
+      <button data-farbe="grun" data-sort="name">Name A-Z</button>
+      <button data-farbe="grun" data-sort="date">Datum</button>
+      <button data-farbe="grun" data-sort="month">Monat/Jahr</button>
+      <button data-farbe="grun" data-sort="nummer">Nummer</button>
+    </div>
+    <div class="drop-zone" id="zone-grun"></div>
+  </div>
+</div>
+
+<script>
+let data = { rot: [], gelb: [], grun: [] };
+let draggedId = null;
+
+function uid(){ return Date.now() + '-' + Math.random().toString(36).slice(2,8); }
+
+function findById(id){
+  for(const farbe of ['rot','gelb','grun']){
+    const idx = data[farbe].findIndex(e=>e.id===id);
+    if(idx>-1) return {farbe, idx};
+  }
+  return null;
+}
+
+function nummerExists(nummer, excludeId=null){
+  for(const farbe of ['rot','gelb','grun']){
+    if(data[farbe].some(e=> String(e.nummer)===String(nummer) && e.id!==excludeId)) return true;
+  }
+  return false;
+}
+
+function showError(msg){
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  if(msg) setTimeout(()=>{ if(el.textContent===msg) el.textContent=''; }, 3500);
+}
+
+function formatDate(d){
+  if(!d) return '–';
+  const parts = d.split('-');
+  if(parts.length===3) return parts[2]+'.'+parts[1]+'.'+parts[0];
+  return d;
+}
+
+function render(){
+  for(const farbe of ['rot','gelb','grun']){
+    const zone = document.getElementById('zone-'+farbe);
+    const list = data[farbe];
+    document.getElementById('count-'+farbe).textContent = list.length;
+    zone.innerHTML = '';
+    if(list.length===0){
+      const msg = document.createElement('div');
+      msg.className='empty-msg';
+      msg.textContent='Keine Einträge – hierher ziehen';
+      zone.appendChild(msg);
+      continue;
+    }
+    for(const entry of list){
+      const div = document.createElement('div');
+      div.className='entry';
+      div.draggable = true;
+      div.dataset.id = entry.id;
+      div.innerHTML = `
+        <span class="handle">⠿</span>
+        <span class="nummer">${entry.nummer}</span>
+        <span class="info">
+          <div class="name" title="Klicken zum Bearbeiten">${escapeHtml(entry.name)}</div>
+          <div class="date" title="Klicken zum Bearbeiten">${formatDate(entry.date)}</div>
+        </span>
+        <button class="del" title="Löschen">✕</button>
+      `;
+
+      // Inline-Bearbeitung: Name
+      const nameEl = div.querySelector('.name');
+      nameEl.addEventListener('click', (ev)=>{
+        ev.stopPropagation();
+        if(nameEl.querySelector('input')) return;
+        div.draggable = false;
+        const oldVal = entry.name;
+        nameEl.innerHTML = '';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = oldVal;
+        nameEl.appendChild(input);
+        input.focus();
+        input.select();
+        const save = ()=>{
+          const newVal = input.value.trim();
+          entry.name = newVal || oldVal;
+          render();
+        };
+        input.addEventListener('blur', save);
+        input.addEventListener('keydown', (e)=>{
+          if(e.key==='Enter'){ e.preventDefault(); save(); }
+          if(e.key==='Escape'){ render(); }
+        });
+      });
+
+      // Inline-Bearbeitung: Datum
+      const dateEl = div.querySelector('.date');
+      dateEl.addEventListener('click', (ev)=>{
+        ev.stopPropagation();
+        if(dateEl.querySelector('input')) return;
+        div.draggable = false;
+        const oldVal = entry.date || '';
+        dateEl.innerHTML = '';
+        const input = document.createElement('input');
+        input.type = 'date';
+        input.value = oldVal;
+        dateEl.appendChild(input);
+        input.focus();
+        const save = ()=>{
+          entry.date = input.value;
+          render();
+        };
+        input.addEventListener('blur', save);
+        input.addEventListener('keydown', (e)=>{
+          if(e.key==='Enter'){ e.preventDefault(); save(); }
+          if(e.key==='Escape'){ render(); }
+        });
+      });
+
+      div.addEventListener('dragstart', (e)=>{
+        draggedId = entry.id;
+        div.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      div.addEventListener('dragend', ()=>{ div.classList.remove('dragging'); });
+
+      // Touch support (mobile drag & drop)
+      let touchClone=null, touchOffsetX=0, touchOffsetY=0;
+      div.addEventListener('touchstart', (e)=>{
+        draggedId = entry.id;
+      }, {passive:true});
+
+      div.querySelector('.del').addEventListener('click', ()=>{
+        if(confirm('Eintrag "'+entry.name+'" löschen?')){
+          data[farbe] = data[farbe].filter(x=>x.id!==entry.id);
+          render();
+        }
+      });
+      zone.appendChild(div);
+    }
+  }
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// Drag & drop zones (desktop / mouse + modern touch browsers via pointer fallback)
+for(const farbe of ['rot','gelb','grun']){
+  const zone = document.getElementById('zone-'+farbe);
+  zone.addEventListener('dragover', (e)=>{
+    e.preventDefault();
+    zone.classList.add('dragover');
+  });
+  zone.addEventListener('dragleave', ()=>{ zone.classList.remove('dragover'); });
+  zone.addEventListener('drop', (e)=>{
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    if(draggedId==null) return;
+    const found = findById(draggedId);
+    if(!found) return;
+    if(found.farbe===farbe) return;
+    const [entry] = data[found.farbe].splice(found.idx,1);
+    data[farbe].push(entry);
+    draggedId = null;
+    render();
+  });
+}
+
+// Simple touch-based drag & drop fallback for mobile (long press + move)
+let touchDragId = null;
+let touchGhost = null;
+
+document.addEventListener('touchstart', (e)=>{
+  const entryEl = e.target.closest('.entry');
+  if(!entryEl) return;
+  if(e.target.closest('.del')) return;
+  touchDragId = entryEl.dataset.id;
+}, {passive:true});
+
+document.addEventListener('touchmove', (e)=>{
+  if(!touchDragId) return;
+  const entryEl = document.querySelector('.entry[data-id="'+touchDragId+'"]');
+  if(entryEl) entryEl.style.opacity='0.5';
+  const touch = e.touches[0];
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  document.querySelectorAll('.drop-zone').forEach(z=>z.classList.remove('dragover'));
+  const zone = el ? el.closest('.drop-zone') : null;
+  if(zone) zone.classList.add('dragover');
+}, {passive:true});
+
+document.addEventListener('touchend', (e)=>{
+  if(!touchDragId) return;
+  const entryEl = document.querySelector('.entry[data-id="'+touchDragId+'"]');
+  if(entryEl) entryEl.style.opacity='1';
+  const touch = e.changedTouches[0];
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  const zone = el ? el.closest('.drop-zone') : null;
+  document.querySelectorAll('.drop-zone').forEach(z=>z.classList.remove('dragover'));
+  if(zone){
+    const targetFarbe = zone.id.replace('zone-','');
+    const found = findById(touchDragId);
+    if(found && found.farbe!==targetFarbe){
+      const [entry] = data[found.farbe].splice(found.idx,1);
+      data[targetFarbe].push(entry);
+      render();
+    }
+  }
+  touchDragId = null;
+});
+
+// Sort buttons
+document.querySelectorAll('.sort-buttons button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const farbe = btn.dataset.farbe;
+    const sort = btn.dataset.sort;
+    const list = data[farbe];
+    if(sort==='name'){
+      list.sort((a,b)=> a.name.localeCompare(b.name,'de',{sensitivity:'base'}));
+    } else if(sort==='date'){
+      list.sort((a,b)=> (a.date||'').localeCompare(b.date||''));
+    } else if(sort==='month'){
+      list.sort((a,b)=>{
+        const am = a.date ? a.date.slice(0,7) : '';
+        const bm = b.date ? b.date.slice(0,7) : '';
+        return am.localeCompare(bm);
+      });
+    } else if(sort==='nummer'){
+      list.sort((a,b)=> Number(a.nummer)-Number(b.nummer));
+    }
+    render();
+  });
+});
+
+// Add entry
+document.getElementById('btnAdd').addEventListener('click', ()=>{
+  const nummer = document.getElementById('inNummer').value.trim();
+  const datum = document.getElementById('inDatum').value;
+  const name = document.getElementById('inName').value.trim();
+  const farbe = document.getElementById('inFarbe').value;
+
+  if(!nummer){ showError('Bitte eine Nummer eingeben.'); return; }
+  if(!name){ showError('Bitte einen Namen eingeben.'); return; }
+  if(nummerExists(nummer)){ showError('Die Nummer "'+nummer+'" existiert bereits! Jede Nummer darf nur einmal vorkommen.'); return; }
+
+  data[farbe].push({ id: uid(), nummer: nummer, date: datum, name: name });
+  document.getElementById('inNummer').value = '';
+  document.getElementById('inDatum').value = '';
+  document.getElementById('inName').value = '';
+  showError('');
+  render();
+});
+
+// Save JSON
+document.getElementById('btnSave').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const now = new Date();
+  const stamp = now.toISOString().slice(0,10);
+  a.href = url;
+  a.download = 'tabellen-'+stamp+'.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+// Load JSON
+document.getElementById('fileLoad').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try{
+      const loaded = JSON.parse(ev.target.result);
+      if(!loaded.rot || !loaded.gelb || !loaded.grun){
+        showError('Ungültige JSON-Datei: rot/gelb/grun fehlen.');
+        return;
+      }
+      // sanitize / ensure ids exist
+      for(const farbe of ['rot','gelb','grun']){
+        loaded[farbe] = loaded[farbe].map(x=>({
+          id: x.id || uid(),
+          nummer: x.nummer,
+          date: x.date || '',
+          name: x.name || ''
+        }));
+      }
+      data = loaded;
+      showError('');
+      render();
+    }catch(err){
+      showError('Fehler beim Lesen der JSON-Datei.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+render();
+
+// PDF speichern (über Druckdialog -> "Als PDF speichern" wählen)
+document.getElementById('btnPdf').addEventListener('click', ()=>{
+  window.print();
+});
+
+// CSV-Export
+function csvEscape(val){
+  val = String(val ?? '');
+  if(/[",;\n]/.test(val)){
+    return '"' + val.replace(/"/g,'""') + '"';
+  }
+  return val;
+}
+
+document.getElementById('btnCsvSave').addEventListener('click', ()=>{
+  const rows = [['Tabelle','Nummer','Datum','Name']];
+  for(const farbe of ['rot','gelb','grun']){
+    const label = farbe==='rot' ? 'Rot' : farbe==='gelb' ? 'Gelb' : 'Grün';
+    for(const entry of data[farbe]){
+      rows.push([label, entry.nummer, entry.date || '', entry.name]);
+    }
+  }
+  const csvContent = rows.map(r => r.map(csvEscape).join(';')).join('\r\n');
+  const blob = new Blob(['\ufeff' + csvContent], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = 'tabellen-'+stamp+'.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+// CSV-Import
+function parseCsvLine(line){
+  const result = [];
+  let cur = '';
+  let inQuotes = false;
+  for(let i=0; i<line.length; i++){
+    const ch = line[i];
+    if(inQuotes){
+      if(ch === '"'){
+        if(line[i+1] === '"'){ cur += '"'; i++; }
+        else { inQuotes = false; }
+      } else { cur += ch; }
+    } else {
+      if(ch === '"'){ inQuotes = true; }
+      else if(ch === ';' || ch === ','){ result.push(cur); cur=''; }
+      else { cur += ch; }
+    }
+  }
+  result.push(cur);
+  return result;
+}
+
+function normalizeFarbe(label){
+  const l = (label||'').toLowerCase().trim();
+  if(l.startsWith('rot') || l==='red') return 'rot';
+  if(l.startsWith('gelb') || l==='yellow') return 'gelb';
+  if(l.startsWith('grün') || l.startsWith('grun') || l==='green') return 'grun';
+  return null;
+}
+
+function normalizeDate(val){
+  if(!val) return '';
+  val = val.trim();
+  // schon ISO?
+  if(/^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+  // deutsches Format TT.MM.JJJJ
+  const m = val.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);
+  if(m){
+    let [_, d, mo, y] = m;
+    if(y.length===2) y = '20'+y;
+    return y + '-' + mo.padStart(2,'0') + '-' + d.padStart(2,'0');
+  }
+  return val;
+}
+
+document.getElementById('csvLoad').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try{
+      const text = ev.target.result.replace(/^\ufeff/, '');
+      const lines = text.split(/\r\n|\n|\r/).filter(l => l.trim() !== '');
+      if(lines.length === 0){ showError('CSV-Datei ist leer.'); return; }
+
+      // Kopfzeile erkennen und überspringen
+      let startIdx = 0;
+      const firstCols = parseCsvLine(lines[0]).map(c=>c.trim().toLowerCase());
+      if(firstCols.includes('nummer') || firstCols.includes('name') || firstCols.includes('tabelle')){
+        startIdx = 1;
+      }
+
+      const neu = { rot: [], gelb: [], grun: [] };
+      const usedNummern = new Set();
+      let fehlerZeilen = 0;
+
+      for(let i = startIdx; i < lines.length; i++){
+        const cols = parseCsvLine(lines[i]).map(c => c.trim());
+        if(cols.length < 4){ fehlerZeilen++; continue; }
+        const [farbeRaw, nummerRaw, datumRaw, ...nameRest] = cols;
+        const farbe = normalizeFarbe(farbeRaw);
+        const nummer = nummerRaw.trim();
+        const name = nameRest.join(';').trim();
+
+        if(!farbe || !nummer || !name){ fehlerZeilen++; continue; }
+        if(usedNummern.has(nummer)){ fehlerZeilen++; continue; }
+        usedNummern.add(nummer);
+
+        neu[farbe].push({
+          id: uid(),
+          nummer: nummer,
+          date: normalizeDate(datumRaw),
+          name: name
+        });
+      }
+
+      data = neu;
+      render();
+      if(fehlerZeilen > 0){
+        showError(fehlerZeilen + ' Zeile(n) konnten nicht importiert werden (fehlende Angaben oder doppelte Nummer).');
+      } else {
+        showError('');
+      }
+    } catch(err){
+      showError('Fehler beim Lesen der CSV-Datei.');
+    }
+  };
+  reader.onerror = ()=>{ showError('CSV-Datei konnte nicht gelesen werden.'); };
+  reader.readAsText(file, 'UTF-8');
+  e.target.value = '';
+});
+</script>
+</body>
+</html>
